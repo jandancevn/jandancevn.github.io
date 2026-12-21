@@ -298,8 +298,7 @@ function derive(){
   for(const a of byMa.values())a.sort((x,y)=>(y.bd||'').localeCompare(x.bd||''));
   const thu=new Map(R.thu.map(t=>[t.ma_phieu,{...t,src:'tong'}]));
   for(const t of A['Thu tiền'])thu.set(t.ma_phieu,{...t,tien:Number(t.tien)||0,nhan:t.nhan===true,src:'app'});
-  const rv=new Map(A['Rà soát'].map(x=>[x.key,x]));
-  const rs=R.rs.map(r=>{const k=r.row+'|'+r.ma,x=rv.get(k);return{...r,key:k,xong:x?x.xong===true:r.xong}});
+  const rs=R.rs.map(r=>({...r,key:r.row+'|'+r.ma}));
   D={list,byMa,att,ddm,lopBy,thu:[...thu.values()],rs};
 }
 const inCs=o=>!cs||o.coso===cs;
@@ -426,7 +425,7 @@ async function rsSave(f,only){
   if(Object.keys(ch).length){const h=R.hv.find(x=>x.row===o.row);const r=await save('updateStudent',[o.ma,o.bd,ch],null,()=>{if(h)Object.assign(h,ch);for(const x of R.rs)if(x.ma===o.ma){if(ch.ten)x.ten=ch.ten;if('sdt' in ch)x.sdt=ch.sdt}});if(r===null){for(const b of f.querySelectorAll('button'))b.disabled=false;return}if(typeof r==='string')warn=r}
   if(gcCh){const r=await saveO(o,{gc},null);if(r===null)return}
   ui.rsEdit=null;
-  if(!only)await save('setReview',[k,true],null,()=>{const x=R.app['Rà soát'].find(r=>r.key===k);if(x)x.xong=true;else R.app['Rà soát'].push({key:k,xong:true})});
+  if(!only)await save('setReview',[k,true],null,()=>{const x=R.rs.find(r=>r.row+'|'+r.ma===k);if(x)x.xong=true});
   else render();
   toast(warn||((Object.keys(ch).length||gcCh?'Đã lưu thông tin '+(ch.ten||o.ten):'Không có gì thay đổi')+(only?'':' · đã đánh dấu xử lý ✓')));
 }
@@ -775,7 +774,7 @@ M.addEventListener('change',e=>{
   if(t.id==='ddDate'&&t.value){ui.ddDate=t.value;render()}
   if(t.id==='rsHide'){ui.rsHide=t.checked;render()}
   if(t.id==='qrFile'&&t.files[0]){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const n=Math.min(360,Math.max(im.width,im.height)),k=n/Math.max(im.width,im.height),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);let u=c.toDataURL('image/png');if(u.length>44000)u=c.toDataURL('image/jpeg',.85);save('saveQr',[u],'Đã lưu mã QR',()=>{R.cfg.qr=u;loadQr()})};im.src=fr.result};fr.readAsDataURL(t.files[0]);return}
-  const rs=t.closest('.rs');if(rs&&t.type==='checkbox'){const k=rs.dataset.r;save('setReview',[k,t.checked],t.checked?'Đã đánh dấu xử lý':'Đã bỏ đánh dấu',()=>{const x=R.app['Rà soát'].find(r=>r.key===k);if(x)x.xong=t.checked;else R.app['Rà soát'].push({key:k,xong:t.checked})})}
+  const rs=t.closest('.rs');if(rs&&t.type==='checkbox'){const k=rs.dataset.r;save('setReview',[k,t.checked],t.checked?'Đã đánh dấu xử lý':'Đã bỏ đánh dấu',()=>{const x=R.rs.find(r=>r.row+'|'+r.ma===k);if(x)x.xong=t.checked})}
 });
 let qT;M.addEventListener('input',e=>{const t=e.target;if(t.id==='q'||t.id==='thuQ'){ui[t.id]=t.value;clearTimeout(qT);qT=setTimeout(render,150)}});
 M.addEventListener('submit',e=>{if(e.target.classList.contains('rsF')){e.preventDefault();rsSave(e.target,!!(e.submitter&&e.submitter.name==='only'));return}if(e.target.id!=='cfgForm')return;e.preventDefault();const f=new FormData(e.target);save('saveAppSettings',[{uuDai:f.get('uuDai'),stk:f.get('stk'),phieu:f.get('phieu')}],'Đã lưu',()=>{R.cfg.uuDai=f.get('uuDai');R.cfg.stk=f.get('stk');R.cfg.phieu=f.get('phieu')})});
