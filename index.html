@@ -111,6 +111,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .opts button[aria-pressed=true][data-v="Học thử"]{background:#7048e8;border-color:#7048e8;color:#fff}
 @media(max-width:640px){.att{grid-template-columns:1fr}}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+[hidden]{display:none!important}
+.pSug{display:grid;gap:4px;max-height:260px;overflow:auto}
+.pS{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;min-height:44px}
+.pS:hover,.pS:focus-visible{border-color:var(--pink)}
+.pS small{color:var(--mut)}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .form label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
 .form label.w{grid-column:1/-1}
@@ -496,7 +501,7 @@ async function copy(t,lb){try{await navigator.clipboard.writeText(t);toast('Đã
 
 /* ---------- hộp thoại ---------- */
 const dlg=$('#dlg');
-function openDlg(h){dlg.innerHTML=h;dlg.showModal()}
+function openDlg(h){const t=$('#toast');if(t&&t.parentNode===dlg)document.body.appendChild(t);dlg.innerHTML=h;dlg.showModal()}
 dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-x]'))dlg.close()});
 const lopOptions=sel=>{const g={};for(const l of R.lop)(g[l.coso]=g[l.coso]||[]).push(l.ten);return Object.entries(g).map(([c,ls])=>`<optgroup label="${esc(c)}">${ls.sort().map(t=>`<option${t===sel?' selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')};
 function studentDlg(id){
@@ -582,26 +587,52 @@ function payFlow(p,renew){
     t.saved=true;billSaved(t);render();toast('Đã lưu phiếu '+money(t.tien)+' vào file tổng');clearTimeout(save.t);save.t=setTimeout(()=>load(true),2000);
   },e=>{R.thu=R.thu.filter(x=>x!==t);render();billSaved(t,e.message||String(e))});
 }
+function hvSearch(q){const k=khongDau(q).toLowerCase().trim();if(!k)return[];const ts=k.split(/\s+/);const out=[];
+  for(const m of D.byMa.keys()){const o=cur(m);if(!o)continue;const ten=khongDau(o.ten).toLowerCase(),hay=ten+' '+khongDau([o.ma,o.lop].join(' ')).toLowerCase(),so=String(o.sdt||'').replace(/\D/g,'');
+    if(ts.every(t=>hay.includes(t)||(/^\d{3,}$/.test(t)&&so.includes(t))))out.push({o,s:(ten.startsWith(k)?0:ten.split(/[\s()]+/).some(w=>w.startsWith(ts[0]))?1:2)+(o.active?0:3)})}
+  return out.sort((x,y)=>x.s-y.s||x.o.ten.localeCompare(y.o.ten,'vi')).slice(0,8).map(x=>x.o)}
 function payDlg(ma){
-  const opts=[...D.byMa.keys()].map(m=>{const o=cur(m);return `<option value="${esc(m)}">${esc(o.ten)} · ${esc(o.lop)}</option>`}).join('');
   openDlg(`<div class="dh"><div><h3>Tạo phiếu thu</h3><p>Lưu xong là có bill ngay. Gia hạn tự cộng tháng vào ngày kết thúc khóa cũ.</p></div><button class="x" data-x aria-label="Đóng">×</button></div>
-  <div class="db"><form class="form" id="pf">
-   <label class="w">Học viên (gõ mã hoặc chọn)<input type="text" name="ma" list="maList" value="${esc(ma||'')}"><datalist id="maList">${opts}</datalist></label>
-   <div class="w panel note" id="pInfo"></div>
-   <label>Loại<select name="loai"><option>Gia hạn</option><option>Khác</option></select></label><label>Số tháng<input type="number" name="thang" min="1" value="1"></label>
+  <div class="db"><form class="form" id="pf" autocomplete="off">
+   <div class="chips" style="grid-column:1/-1" role="group" aria-label="Loại học viên"><button type="button" class="chip" data-mode="old" aria-pressed="true">Học viên đang có</button><button type="button" class="chip" data-mode="new" aria-pressed="false">+ Học viên mới</button></div>
+   <div id="pOld" style="grid-column:1/-1;display:grid;gap:6px"><label>Tìm học viên<input type="search" id="pQ" placeholder="Gõ tên (không cần dấu), mã, lớp hoặc vài số điện thoại" aria-describedby="pInfo"></label>
+     <div id="pSug" class="pSug" role="listbox" aria-label="Gợi ý học viên"></div><input type="hidden" name="ma"></div>
+   <div id="pNew" class="form" style="grid-column:1/-1" hidden>
+     <label>Mã HV<input type="text" name="nma" value="${nextMa()}"></label><label>Họ tên bé<input type="text" name="nten" placeholder="Tên bé (tên gọi)"></label>
+     <label>SĐT / Phụ huynh<input type="text" name="nsdt" placeholder="0xxxxxxxxx (mẹ …)"></label><label>Lớp<select name="nlop">${lopOptions(ui.lop)}</select></label>
+     <label>Ngày bắt đầu<input type="date" name="nbd" value="${TODAYS}"></label></div>
+   <div class="panel note" style="grid-column:1/-1" id="pInfo"></div>
+   <label id="pLoai">Loại<select name="loai"><option>Gia hạn</option><option>Khác</option></select></label><label>Số tháng<input type="number" name="thang" min="1" max="12" value="1"></label>
    <label>Số tiền<input type="number" name="tien" min="0" step="1000"></label><label>Hình thức<select name="ht"><option>Chuyển khoản</option><option>Tiền mặt</option></select></label>
    <label class="w">Ghi chú<input type="text" name="gc"></label></form></div>
   <div class="df"><button class="btn o" data-x>Hủy</button><button class="btn" id="pSave">Lưu phiếu</button></div>`);
-  const info=()=>{const o=cur(pickMa($('#pf').elements.ma.value));$('#pInfo').innerHTML=o?`<b>${esc(o.ten)}</b> · ${esc(o.lop)} · khóa hiện tại ${vn(o.bd)} → ${vn(o.end)||'?'} ${badge(o.st)}`:'Chọn học viên để xem khóa hiện tại.'};
-  $('#pf').elements.ma.addEventListener('input',info);info();
-  $('#pSave').onclick=()=>{const f=new FormData($('#pf'));const o=cur(pickMa(f.get('ma')));if(!o)return toast('Chưa chọn đúng học viên: gõ mã hoặc tên rồi chọn trong danh sách');
-    const tien=Number(f.get('tien'))||0;if(!tien)return toast('Cần nhập số tiền');
-    const loai=f.get('loai'),thang=Number(f.get('thang'))||0;dlg.close();
-    let renew=null,xl='';
+  const F=$('#pf'),E=F.elements;let mode='old';
+  const pick=m=>{E.ma.value=m||'';const o=cur(m);$('#pQ').value=o?o.ten+' · '+o.lop:'';$('#pSug').innerHTML='';info()};
+  const info=()=>{if(mode==='new'){const l=D.lopBy.get(E.nlop.value)||{};$('#pInfo').innerHTML=`Học viên mới vào lớp <b>${esc(E.nlop.value)}</b>${l.ngay?' · '+esc(l.ngay):''}. Lưu phiếu là bé có tên trong tab Học viên, và trong 15 phút sẽ có tên ở file điểm danh của lớp.`;return}
+    const o=cur(E.ma.value);$('#pInfo').innerHTML=o?`<b>${esc(o.ten)}</b> · ${esc(o.lop)} · ${esc(o.sdt||'chưa có SĐT')}<br>Khóa hiện tại ${vn(o.bd)} → ${vn(o.end)||'?'} ${badge(o.st)}`:'Gõ vài chữ của tên rồi bấm chọn bé trong danh sách. Không thấy bé thì bấm "+ Học viên mới".'};
+  const sug=()=>{E.ma.value='';const q=$('#pQ').value,r=hvSearch(q);
+    $('#pSug').innerHTML=!q.trim()?'':r.length?r.map(o=>`<button type="button" class="pS" role="option" data-ma="${esc(o.ma)}"><b>${esc(o.ten)}</b> <small>${esc(o.lop)} · ${esc(o.sdt||'')}</small></button>`).join(''):`<p class="note">Không thấy "${esc(q)}". <button type="button" class="btn o s" data-mode="new">+ Thêm học viên mới</button></p>`;info()};
+  const setMode=m=>{mode=m;F.querySelectorAll('.chips [data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+    $('#pOld').hidden=m!=='old';$('#pNew').hidden=m!=='new';$('#pLoai').hidden=m==='new';
+    if(m==='new'){const q=$('#pQ').value.trim();if(q&&!E.ma.value&&!E.nten.value)E.nten.value=q;setTimeout(()=>E.nten.isConnected&&E.nten.focus(),30)}else setTimeout(()=>$('#pQ')?.focus(),30);info()};
+  F.addEventListener('click',e=>{const s=e.target.closest('.pS');if(s){pick(s.dataset.ma);E.tien.focus();return}const m=e.target.closest('[data-mode]');if(m)setMode(m.dataset.mode)});
+  $('#pQ').addEventListener('input',sug);
+  $('#pQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const f=$('#pSug .pS');if(f){pick(f.dataset.ma);E.tien.focus()}}});
+  E.nlop.addEventListener('change',info);
+  if(ma&&D.byMa.has(ma))pick(ma);else{info();setTimeout(()=>$('#pQ')?.focus(),30)}
+  $('#pSave').onclick=()=>{const f=new FormData(F);const tien=Number(f.get('tien'))||0,thang=Number(f.get('thang'))||0,ht=f.get('ht'),gc=f.get('gc').trim();
+    if(mode==='new'){const ma=f.get('nma').trim(),ten=f.get('nten').trim();if(!ma||!ten)return toast('Cần mã và tên học viên mới');
+      if(D.byMa.has(ma))return toast('Mã '+ma+' đã có, đổi mã khác');if(!tien)return toast('Cần nhập số tiền');if(thang<1||thang>12)return toast('Số tháng từ 1 đến 12');
+      const c={ma,ten,sdt:f.get('nsdt').trim(),lop:f.get('nlop'),khoa:thang,bd:f.get('nbd')||TODAYS,bu:0,l1:false,l2:false,ngayNhac:'',kq:'',pt:'',gc};
+      const l=D.lopBy.get(c.lop)||{};dlg.close();
+      return payFlow({ma,ten,lop:c.lop,coso:l.coso||'',loai:'Đăng ký mới',thang,tien,ht,gc,xl:'Khóa '+vn(c.bd)+' → '+vn(iso(addM(pd(c.bd),thang)))},{course:c,oldSrc:'none'})}
+    const o=cur(E.ma.value);if(!o){$('#pQ').focus();return toast('Chưa chọn học viên: gõ tên rồi bấm chọn trong danh sách')}
+    if(!tien)return toast('Cần nhập số tiền');
+    const loai=f.get('loai');if(loai==='Gia hạn'&&(thang<1||thang>12))return toast('Số tháng từ 1 đến 12');dlg.close();
+    let xl='';
     if(loai==='Gia hạn'&&thang){const start=o.end||TODAYS;
       xl='Khóa mới '+vn(start)+' → '+vn(iso(addM(pd(start),thang)))+(o.buoi<0?' (đã học vượt '+(-o.buoi)+' buổi)':'')}
-    const p={ma:o.ma,ten:o.ten,lop:o.lop,coso:o.coso,loai,thang,tien,ht:f.get('ht'),gc:f.get('gc').trim(),xl};
-    payFlow(p,renew)};
+    payFlow({ma:o.ma,ten:o.ten,lop:o.lop,coso:o.coso,loai,thang,tien,ht,gc,xl},null)};
 }
 
 /* ---------- bill / phiếu thu ---------- */
