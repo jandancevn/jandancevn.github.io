@@ -403,7 +403,7 @@ V['thu-tien']=()=>{
   const L=all.filter(t=>t.tt!=='Đã hủy');const mon=TODAYS.slice(0,7);
   const sum=f=>L.filter(f).reduce((s,t)=>s+(Number(t.tien)||0),0);
   const q=ui.thuQ.toLowerCase();const shown=all.filter(t=>!q||(t.ten+' '+t.ma+' '+t.ma_phieu).toLowerCase().includes(q));
-  return `<h1>Thu tiền</h1><p class="sub">Phiếu thu ghi thẳng vào file tổng; gia hạn tự cộng tháng vào ngày kết thúc và sang tab THẺ, THU TIỀN của file điểm danh trong 15 phút.</p>
+  return `<h1>Thu tiền</h1><p class="sub">Phiếu thu ghi thẳng vào file tổng. Phiếu có số buổi cộng ngay vào số buổi còn lại của bé (tab BUỔI CÒN LẠI ở file điểm danh). Phiếu theo tháng tự cộng hạn sang tab THẺ, THU TIỀN của file điểm danh trong 15 phút.</p>
   <div class="kpis" style="margin-bottom:8px">${[['Thu hôm nay',sum(t=>t.ngay===TODAYS)],['Thu tháng này',sum(t=>(t.ngay||'').startsWith(mon))],['Chưa bàn giao',sum(t=>!t.nhan)],['Tổng đã thu',sum(()=>true)]].map(([k,v],i)=>`<div class="kpi${i===2?' hot':''}" style="${i===2?'':'background:var(--card);color:var(--ink);'}border:1px solid var(--line)"><b class="money" style="font-size:24px">${money(v)}</b><span style="${i===2?'':'color:var(--mut)'}">${k}</span></div>`).join('')}</div>
   <div class="tools"><input type="search" id="thuQ" placeholder="Tìm phiếu, học viên…" value="${esc(ui.thuQ)}"><button class="btn" data-a="pay">+ Tạo phiếu thu</button></div>
   ${shown.length?`<div class="scroll"><table class="stack"><thead><tr><th>Ngày</th><th>Học viên</th><th>Loại</th><th class="num">Số tiền</th><th>Hình thức</th><th>Người thu</th><th>Xử lý</th><th>Đã nhận</th></tr></thead><tbody>${shown.map(t=>`<tr data-p="${esc(t.ma_phieu)}"${t.tt==='Đã hủy'?' style="opacity:.5;text-decoration:line-through"':''}><td>${vn(t.ngay)}<br><small class="note">${esc(t.ma_phieu)}${t.src==='tong'?' · file tổng':''}</small></td><td><b>${esc(t.ten)}</b> <small class="note">${esc(t.ma)}</small><br><small class="note">${esc(t.lop)}</small></td><td>${esc(t.loai)}${t.thang?' · '+esc(t.thang)+' tháng':''}</td><td class="num money">${money(t.tien)}</td><td>${esc(t.ht)}</td><td><small>${esc(t.nguoi)}</small></td><td><small>${t.xl?esc(t.xl):t.tt==='Đã hủy'?'':'<span style="color:#b7791f">Chờ cộng vào thẻ (tự động, tối đa 15 phút)</span>'}</small></td><td><button class="btn g s" data-a="bill">Bill</button> ${t.ngay?`<label class="chip"><input type="checkbox" data-a="nhan"${t.nhan?' checked':''}${t.tt==='Đã hủy'?' disabled':''}> ${t.nhan?'Đã nhận':'Chưa'}</label> ${t.tt!=='Đã hủy'?'<button class="btn o s" data-a="huy">Hủy</button>':''}`:(t.nhan?'Đã nhận':'Chưa')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Chưa có phiếu thu nào.</p>'}`;
@@ -581,10 +581,12 @@ function payFlow(p,renew){
   p.ma_phieu=newId();const t={...p,ngay:TODAYS,nguoi:R.me,tt:'Hợp lệ',nhan:false,thang:p.loai==='Khác'?'':p.thang,buoi:p.loai==='Khác'?'':(p.buoi||'')};
   R.thu.unshift(t);render();
   billDlg(t,'',true);
-  run('addPayment',p,renew).then(id=>{
+  const send=()=>run('addPayment',p,renew).then(id=>{
     if(typeof id==='string'&&id!==t.ma_phieu){t.ma_phieu=id;p.ma_phieu=id}
+    if(!R.thu.includes(t))R.thu.unshift(t);
     t.saved=true;billSaved(t);render();toast('Đã lưu phiếu '+money(t.tien)+' vào file tổng');clearTimeout(save.t);save.t=setTimeout(()=>load(true),2000);
-  },e=>{R.thu=R.thu.filter(x=>x!==t);render();billSaved(t,e.message||String(e))});
+  },e=>{R.thu=R.thu.filter(x=>x!==t);render();billSaved(t,e.message||String(e),send)});
+  send();
 }
 function hvSearch(q){const k=khongDau(q).toLowerCase().trim();if(!k)return[];const ts=k.split(/\s+/);const out=[];
   for(const m of D.byMa.keys()){const o=cur(m);if(!o)continue;const ten=khongDau(o.ten).toLowerCase(),hay=ten+' '+khongDau([o.ma,o.lop].join(' ')).toLowerCase(),so=String(o.sdt||'').replace(/\D/g,'');
@@ -720,8 +722,11 @@ function billDlg(p,extra,pending){
   $('#bShare').onclick=()=>cv.toBlob(async b=>{try{const f=new File([b],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:'Jan Dance',text:billText(p)});else if(navigator.share)await navigator.share({title:'Jan Dance',text:billText(p)});else{await navigator.clipboard.writeText(billText(p));toast('Máy chưa hỗ trợ chia sẻ, đã copy nội dung')}}catch(e){if(e.name!=='AbortError')toast('Giữ ngón tay lên ảnh để lưu hoặc chia sẻ')}},'image/png');
   return redraw;
 }
-function billSaved(t,err){const st=document.getElementById('bSt');if(!st||!dlg.open)return err&&toast('Chưa lưu được phiếu: '+err);
-  if(err){st.textContent='Chưa lưu được phiếu: '+err+'. Bill này chưa có giá trị, hãy tạo lại.';st.style.color='#e03131';return}
+function billSaved(t,err,retry){const st=document.getElementById('bSt');if(!st||!dlg.open)return err&&toast('Chưa lưu được phiếu: '+err);
+  if(err){st.textContent='Chưa lưu được phiếu: '+err+'. Bill này chưa có giá trị. ';st.style.color='#e03131';
+    if(retry){const b=document.createElement('button');b.className='btn';b.type='button';b.textContent='Gửi lại phiếu này';b.style.marginTop='6px';
+      b.onclick=()=>{b.disabled=true;st.textContent='Đang gửi lại…';st.style.color='';retry()};st.appendChild(b)}
+    return}
   st.textContent='Đã lưu phiếu '+t.ma_phieu+' vào file tổng ✓';st.style.color='#1f9d55';
   for(const i of['bShare','bCopy','bPrint','bHuy'])if(document.getElementById(i))$('#'+i).disabled=false;$('#bDl').style.pointerEvents=''}
 const khongDau=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D');
