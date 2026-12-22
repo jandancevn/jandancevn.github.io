@@ -108,6 +108,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .opts button[aria-pressed=true][data-v="Vắng"]{background:#e03131;border-color:#e03131;color:#fff}
 .opts button[aria-pressed=true][data-v="Vắng có phép"]{background:#e0a800;border-color:#e0a800;color:#2b2000}
 .opts button[aria-pressed=true][data-v="Học bù"]{background:#1c7ed6;border-color:#1c7ed6;color:#fff}
+.opts button.del{border-color:#f1b5b5;background:#fff;color:#e03131;min-width:48px}.opts button.del.ok{background:#e03131;border-color:#e03131;color:#fff}
 .opts button[aria-pressed=true][data-v="Học thử"]{background:#7048e8;border-color:#7048e8;color:#fff}
 @media(max-width:640px){.att{grid-template-columns:1fr}}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
@@ -376,11 +377,11 @@ V['diem-danh']=()=>{
   const sess={};for(const x of D.ddm.values())if(x.lop===ui.ddLop){sess[x.d]=sess[x.d]||{p:0,a:0};if(x.st==='Có mặt'||x.st==='Học bù')sess[x.d].p++;else if(String(x.st).startsWith('Vắng'))sess[x.d].a++}
   const last=Object.keys(sess).sort().slice(-10).reverse();
   const nDraft=rows.filter(r=>DD.has(dk(r.ma))).length,nOther=[...DD.keys()].filter(k=>!k.startsWith(ui.ddDate+'|'+ui.ddLop+'|')).length,nSaved=rows.filter(r=>rec0(r.ma)).length;
-  return `<h1>Điểm danh</h1><p class="sub">Chọn lớp và ngày, bấm trạng thái cho từng học viên (bấm lại để bỏ chọn), rồi bấm <b>Lưu điểm danh</b>. Lưu xong ghi thẳng vào file tổng và tự sang file điểm danh của cơ sở trong 15 phút. Trợ lý đánh ở file điểm danh cũng tự hiện ở đây.</p>
+  return `<h1>Điểm danh</h1><p class="sub">Chọn lớp và ngày, bấm trạng thái cho từng học viên (bấm lại để bỏ chọn), rồi bấm <b>Lưu điểm danh</b>. Đánh nhầm bé đã lưu thì bấm <b>Xóa</b> ở dòng của bé. Lưu xong ghi thẳng vào file tổng và tự sang file điểm danh của cơ sở trong 15 phút. Trợ lý đánh ở file điểm danh cũng tự hiện ở đây.</p>
   <div class="tools"><select id="ddLop" aria-label="Lớp">${Object.entries(groups).map(([g,ls])=>`<optgroup label="${esc(g)}">${ls.map(x=>`<option${x.ten===ui.ddLop?' selected':''}>${esc(x.ten)}</option>`).join('')}</optgroup>`).join('')}</select>
   <input type="date" id="ddDate" value="${esc(ui.ddDate)}" style="width:auto"><button class="btn g" data-a="allp">Tất cả còn lại: Có mặt</button></div>
   <p class="note">${esc(l.ngay||'')} ${l.gio?'· '+esc(l.gio):''} ${l.gv?'· GV '+esc(l.gv):''} ${isDay?'':'· <b style="color:#e03131">Ngày này không phải lịch học của lớp</b>'} · ${ATT.map(([v])=>tally[v]?v+': '+tally[v]:'').filter(Boolean).join(' · ')||'Chưa điểm danh'}</p>
-  <div class="list">${rows.map(r=>{const v=rec(r.ma);return `<div class="att${v&&v.draft?' chua':''}" data-ma="${esc(r.ma)}"><div class="nm">${esc(r.ten)} ${r.st&&!['Còn hạn','Còn buổi','Nhắc lần 1'].includes(r.st)?badge(r.st):''}<small>${esc(r.ma)}${r.buoi!=null?' · '+(r.buoi<0?'học vượt '+(-r.buoi)+' buổi':'còn ~'+r.buoi+' buổi'):''}${v?(v.draft?' · <i>chưa lưu</i>':' · đã lưu'+(v.src==='app'?'':' (từ file điểm danh)')):''}</small></div><div class="opts">${ATT.map(([k,t])=>`<button data-v="${esc(k)}" aria-pressed="${!!v&&v.st===k}">${t}</button>`).join('')}</div></div>`}).join('')||'<p class="empty">Lớp chưa có học viên.</p>'}</div>
+  <div class="list">${rows.map(r=>{const v=rec(r.ma);return `<div class="att${v&&v.draft?' chua':''}" data-ma="${esc(r.ma)}"><div class="nm">${esc(r.ten)} ${r.st&&!['Còn hạn','Còn buổi','Nhắc lần 1'].includes(r.st)?badge(r.st):''}<small>${esc(r.ma)}${r.buoi!=null?' · '+(r.buoi<0?'học vượt '+(-r.buoi)+' buổi':'còn ~'+r.buoi+' buổi'):''}${v?(v.draft?' · <i>chưa lưu</i>':' · đã lưu'+(v.src==='app'?'':' (từ file điểm danh)')):''}</small></div><div class="opts">${ATT.map(([k,t])=>`<button data-v="${esc(k)}" aria-pressed="${!!v&&v.st===k}">${t}</button>`).join('')}${v&&!v.draft?`<button class="del" data-a="ddDel" title="Xóa lượt điểm danh này (đánh nhầm)" aria-label="Xóa điểm danh ${esc(r.ten)}">Xóa</button>`:''}</div></div>`}).join('')||'<p class="empty">Lớp chưa có học viên.</p>'}</div>
   ${nDraft?`<div class="savebar"><span><b>${nDraft} bé chưa lưu</b> · ${esc(ui.ddLop)} · ${vn(ui.ddDate)}</span><span style="display:flex;gap:8px"><button class="btn o s" data-a="ddUndo">Bỏ thay đổi</button><button class="btn" data-a="ddSave">Lưu điểm danh</button></span></div>`:nSaved?`<div class="savebar ok"><span>✓ Đã lưu điểm danh ${nSaved}/${rows.length} bé vào file tổng</span></div>`:''}
   ${nOther?`<p class="note w">Còn ${nOther} bé đã chọn nhưng chưa lưu ở lớp hoặc ngày khác. Chị quay lại lớp đó để bấm Lưu.</p>`:''}
   ${last.length?`<h2>Các buổi gần đây <span class="c">${esc(ui.ddLop)}</span></h2><div class="chips">${last.map(d=>`<button class="chip" data-d="${d}">${vns(d)} <i>${sess[d].p} có mặt · ${sess[d].a} vắng</i></button>`).join('')}</div>`:''}`;
@@ -762,6 +763,10 @@ M.addEventListener('click',e=>{
   if(a==='rsCancel'){ui.rsEdit=null;render();return}
   if(a==='rsOpen'){const r=D.rs.find(x=>x.key===b.closest('.rs').dataset.r),o=r&&cur(r.ma);if(o)studentDlg(o.id);return}
   if(a==='ddSave')return saveDraft();
+  if(a==='ddDel'){const ma=b.closest('.att').dataset.ma,o=cur(ma),ten=o?o.ten:ma;if(!b.dataset.ok){b.dataset.ok=1;b.classList.add('ok');b.textContent='Bấm lần nữa để xóa';clearTimeout(b.t);b.t=setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.classList.remove('ok');b.textContent='Xóa'}},4000);return}
+    const date=ui.ddDate,lop=ui.ddLop;b.disabled=true;
+    save('deleteAttendance',[date,lop,ma],null,()=>{R.dd=R.dd.filter(x=>!(x[0]===date&&x[2]===ma));R.app['Điểm danh']=R.app['Điểm danh'].filter(x=>!(x.ngay===date&&x.ma===ma));DD.delete(date+'|'+lop+'|'+ma)})
+      .then(r=>{if(r===null)return;toast(typeof r==='string'?r:'Đã xóa điểm danh '+ten+' ngày '+vn(date)+' ở file tổng và file điểm danh')});return}
   if(a==='ddUndo'){for(const k of [...DD.keys()])if(k.startsWith(ui.ddDate+'|'+ui.ddLop+'|'))DD.delete(k);render();return}
   if(a==='qrdel'){save('saveQr',[''],'Đã xóa QR',()=>{R.cfg.qr='';QRIMG=null});return}
   if(a==='bill'){const id=b.closest('tr').dataset.p;const p=D.thu.find(x=>x.ma_phieu===id);if(p)billDlg(p);return}
