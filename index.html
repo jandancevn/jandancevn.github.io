@@ -210,6 +210,7 @@ const KQ=['','Hẹn đóng','Cân nhắc','Không liên lạc được','Nghỉ 
 const DD=new Map();
 const ATT=[['Có mặt','Có mặt'],['Vắng','Vắng'],['Vắng có phép','Phép'],['Học bù','Bù'],['Học thử','Thử']];
 const API_URL='https://script.google.com/macros/s/AKfycbyuMkzrq71vFQixPDIkubZERprDrYYPUAXqK3f2okRwSgzZ6gpjjFUUANXNk-9ZipVf/exec';
+const APP_VER=22;
 const INAPPS=!!(window.google&&google.script&&google.script.run);
 let TOK='',WHO='';try{TOK=localStorage.getItem('jd-tok')||'';WHO=localStorage.getItem('jd-who')||''}catch(e){}
 const gsr=(fn,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
@@ -254,13 +255,17 @@ function toast(t){const e=$('#toast'),d=document.getElementById('dlg'),h=d&&d.op
 /* ---------- load ---------- */
 async function load(quiet){
   try{
-    const r=JSON.parse(await run('getData'));R=r;TODAYS=r.today;TODAY=pd(TODAYS);if(!QRIMG||QRIMG.src!==r.cfg.qr)loadQr();
+    const r=JSON.parse(await run('getData'));
+    if(!INAPPS&&r.ver&&r.ver!==APP_VER){let k='';try{k=sessionStorage.getItem('jd-rl')}catch(e){}if(k!==String(r.ver)){try{sessionStorage.setItem('jd-rl',String(r.ver))}catch(e){}$('#main').innerHTML='<p class="empty">Đang cập nhật app bản mới…</p>';location.replace(location.pathname+'?v='+r.ver);return}}
+    R=r;TODAYS=r.today;TODAY=pd(TODAYS);if(!QRIMG||QRIMG.src!==r.cfg.qr)loadQr();
     $('#status').textContent='Cập nhật '+r.loadedAt+' · 3 file đồng bộ lúc '+(r.sync.last||'?');
     render();if(!quiet)toast('Đã tải dữ liệu mới nhất');
   }catch(e){if(!R)$('#main').innerHTML='<p class="empty">Không đọc được file tổng: '+esc(e.message||e)+'</p>';else toast('Chưa tải lại được, thử lại sau')}
 }
 load(true);
 setInterval(()=>{if(!document.hidden&&!$('#dlg').open)load(true)},180000);
+// mở lại app từ nền: tải dữ liệu mới và kiểm tra bản app
+let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>60000&&!$('#dlg').open)load(true)});
 
 /* ---------- derive ---------- */
 function derive(){
