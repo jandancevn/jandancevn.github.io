@@ -514,7 +514,7 @@ function studentDlg(id){
    <div class="facts"><div><span>Ngày kết thúc</span><b>${vn(o.end)||'–'}</b></div><div><span>Hạn đóng phí</span><b>${vn(o.due)||'–'}</b></div><div><span>Còn lại</span><b>${o.left==null?'–':o.left+' ngày'}</b></div><div><span>Buổi còn (ước tính)</span><b style="${o.buoi<0?'color:#e03131':''}">${o.buoi??'–'}</b></div><div><span>Chuyên cần</span><b>${o.rate==null?'–':Math.round(o.rate*100)+'%'}</b> <small class="note">${o.pres} có mặt · ${o.abs} vắng</small></div></div>
    ${o.todo?`<div class="panel"><b>Việc cần làm:</b> ${esc(o.todo)}</div>`:''}
    <form class="form" id="hvForm">
-    ${`<label>Họ tên<input type="text" name="ten" value="${esc(o.ten)}"></label><label>SĐT / Phụ huynh<input type="text" name="sdt" value="${esc(o.sdt)}"></label><label>Lớp<select name="lop">${lopOptions(o.lop)}</select></label><label>Khóa (tháng)<select name="khoa">${['',1,2,3,4,6,12].concat([1,2,3,4,6,12].includes(Number(o.khoa))||!o.khoa?[]:[o.khoa]).map(k=>`<option value="${k}"${String(k)===String(o.khoa??'')?' selected':''}>${k===''?'(chưa có)':k+' tháng'}</option>`).join('')}</select></label><label>Ngày bắt đầu<input type="date" name="bd" value="${esc(o.bd||'')}"></label><label>${!o.end&&o.buoi!=null?'Bù thêm (buổi, cộng vào số buổi còn lại)':'Bù / bảo lưu (ngày)'}<input type="number" name="bu" value="${esc(o.bu||0)}"></label><p class="note w">Sửa ở đây ghi thẳng vào file tổng. Đổi khóa, ngày bắt đầu hay bù thì app tự sửa luôn tab THẺ ở file điểm danh. Đổi lớp thì cần chuyển tên bé sang tab của lớp mới ở file điểm danh.</p>`}
+    ${`<label>Họ tên<input type="text" name="ten" value="${esc(o.ten)}"></label><label>SĐT / Phụ huynh<input type="text" name="sdt" value="${esc(o.sdt)}"></label><label>Lớp<select name="lop">${lopOptions(o.lop)}</select></label><label>Khóa (tháng)<select name="khoa">${['',1,2,3,4,6,12].concat([1,2,3,4,6,12].includes(Number(o.khoa))||!o.khoa?[]:[o.khoa]).map(k=>`<option value="${k}"${String(k)===String(o.khoa??'')?' selected':''}>${k===''?'(chưa có)':k+' tháng'}</option>`).join('')}</select></label><label>Ngày bắt đầu<input type="date" name="bd" value="${esc(o.bd||'')}"></label><label>Bù thêm (buổi)<input type="number" name="buThem" value="" placeholder="0" inputmode="numeric"><small class="note" id="buPrev">${o.bu?(!o.end&&o.buoi!=null?'Đã bù trước đó: '+esc(o.bu)+' buổi':'Đã bù/bảo lưu trước đó: '+esc(o.bu)+' ngày'):''}</small></label><p class="note w">Sửa ở đây ghi thẳng vào file tổng. Đổi khóa, ngày bắt đầu hay bù thì app tự sửa luôn tab THẺ ở file điểm danh. Đổi lớp thì cần chuyển tên bé sang tab của lớp mới ở file điểm danh.</p>`}
     <label>Kết quả<select name="kq">${KQ.map(k=>`<option value="${esc(k)}"${k===(o.kq||'')?' selected':''}>${k||'(chưa có)'}</option>`).join('')}</select></label>
     <label>Người phụ trách<input type="text" name="pt" value="${esc(o.pt)}"></label>
     <label>Ngày nhắc gần nhất<input type="date" name="ngayNhac" value="${esc(o.ngayNhac||'')}"></label>
@@ -527,14 +527,19 @@ function studentDlg(id){
    ${hist.length?`<div><b>Các khóa khác cùng mã</b>${hist.map(h=>`<div class="note">${esc(h.lop)} · ${vn(h.bd)} → ${vn(h.end)} · ${esc(h.st)}</div>`).join('')}</div>`:''}
   </div>
   <div class="df"><button class="btn o" data-x>Đóng</button><button class="btn g" id="dCopy">Copy tin ${MAU_LBL[mauKey(o)]}</button><button class="btn g" id="dNotice">Báo phí + QR</button><button class="btn g" id="dRenew">Gia hạn / thu phí</button><button class="btn" id="dSave">Lưu</button></div>`);
+  {const bi=$('#hvForm').elements.buThem,bp=$('#buPrev'),t0=bp.textContent,theoBuoi=!o.end&&o.buoi!=null;
+   const upd=()=>{const n=Math.round(Number(bi.value)||0);if(!n){bp.textContent=t0;return}
+     bp.textContent=(o.buoi!=null?`Sau khi lưu: còn ${o.buoi+n} buổi`:`Cộng ${n} buổi`)+(theoBuoi?'':(o.end?' · ngày kết thúc tự lùi theo lịch học của lớp':' (bé chưa có khóa/ngày bắt đầu nên chưa tính được)'))};
+   bi.addEventListener('input',upd)}
   $('#dCopy').onclick=()=>copy(fillMsg(o),MAU_LBL[mauKey(o)]);$('#dNotice').onclick=()=>noticeDlg(o);$('#dRenew').onclick=()=>payDlg(o.ma);
   $('#dSave').onclick=()=>{const f=new FormData($('#hvForm'));const d={kq:f.get('kq'),pt:f.get('pt').trim(),ngayNhac:f.get('ngayNhac')||'',l1:!!f.get('l1'),l2:!!f.get('l2'),gc:f.get('gc').trim()};
-    const info={ten:f.get('ten').trim(),sdt:f.get('sdt').trim(),lop:f.get('lop'),khoa:Number(f.get('khoa'))||'',bd:f.get('bd')||'',bu:Number(f.get('bu'))||0};
+    const info={ten:f.get('ten').trim(),sdt:f.get('sdt').trim(),lop:f.get('lop'),khoa:Number(f.get('khoa'))||'',bd:f.get('bd')||''};const buThem=Math.round(Number(f.get('buThem'))||0);
     if(!info.ten)return toast('Cần họ tên');
     if(isApp){Object.assign(d,info);dlg.close();return saveO(o,d,'Đã lưu '+o.ten)}
-    const ch={};for(const k in info)if(String(info[k])!==String(o[k]??(k==='bu'?0:'')))ch[k]=info[k];
+    const ch={};for(const k in info)if(String(info[k])!==String(o[k]??''))ch[k]=info[k];
+    if(buThem){if(!o.end&&o.buoi==null)return toast('Bé chưa có khóa hoặc phiếu thu nên chưa cộng bù được');ch.buThem=buThem}
     dlg.close();
-    if(Object.keys(ch).length){const h=R.hv.find(x=>x.row===o.row);save('updateStudent',[o.ma,o.bd,ch],null,()=>{if(h)Object.assign(h,ch)}).then(r=>{if(r){saveO({...o,bd:ch.bd||o.bd},d,'Đã lưu '+info.ten);if(typeof r==='string')setTimeout(()=>toast(r),3000)}})}
+    if(Object.keys(ch).length){const h=R.hv.find(x=>x.row===o.row);save('updateStudent',[o.ma,o.bd,ch],null,()=>{if(h){const{buThem:bt,...rest}=ch;Object.assign(h,rest);if(bt&&h.buoi!=null)h.buoi+=bt}}).then(r=>{if(r){saveO({...o,bd:ch.bd||o.bd},d,'Đã lưu '+info.ten);if(typeof r==='string')setTimeout(()=>toast(r),3000)}})}
     else saveO(o,d,'Đã lưu '+o.ten)};
 }
 function nextMa(){let n=0;for(const o of D.list){const m=/^JD(\d+)$/.exec(o.ma);if(m)n=Math.max(n,+m[1])}return 'JD'+String(n+1).padStart(3,'0')}
