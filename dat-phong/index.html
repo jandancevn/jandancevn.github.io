@@ -2458,27 +2458,29 @@ function veTt(){const ph=phien();khoaMoi=[...crypto.getRandomValues(new Uint8Arr
   M.innerHTML=`<h1>Kiểm tra và giữ chỗ</h1>${tomTat({phong:sel.p,coso,ngay:date,tu:gio(sel.a),den:gio(sel.b),tien:tinh(sel.p,sel.a,sel.b)})}
   <form class="f" id="kh-f"><p>Người đặt: <b>${esc(ph.ten)}</b>, ${esc(ph.sdt)}</p>
   <label>Ghi chú (không bắt buộc)<input id="kh-gc" name="gc" maxlength="200" placeholder="Vd: nhóm 8 người, cần loa"></label>
-  <p class="err" role="alert" id="kh-err"></p><button class="btn big" type="submit">Giữ chỗ và thanh toán</button><button class="btn phu" type="button" id="kh-ve">Chọn lại giờ</button></form>
-  <p class="note" style="margin-top:14px">Jan Dance giữ giờ này cho bạn ${C.giu} phút để chuyển khoản. Quá thời gian đó mà chưa thanh toán, giờ sẽ mở lại cho người khác.</p>`;
+  <p class="err" role="alert" id="kh-err"></p><button class="btn big" type="submit">${nutDat()}</button><button class="btn phu" type="button" id="kh-ve">Chọn lại giờ</button></form>
+  <p class="note" style="margin-top:14px">${C.ck?`Jan Dance giữ giờ này cho bạn ${C.giu} phút để chuyển khoản. Quá thời gian đó mà chưa thanh toán, giờ sẽ mở lại cho người khác.`:'Đặt xong, Jan Dance sẽ gọi bạn để xác nhận và hướng dẫn thanh toán. Giờ này được giữ cho bạn.'}</p>`;
   veBar();scrollTo(0,0)}
+const nutDat=()=>C.ck?'Giữ chỗ và thanh toán':'Đặt phòng';
 async function gui(f){
   const b=f.querySelector('[type=submit]'),er=$('#kh-err'),v=Object.fromEntries(new FormData(f));b.disabled=true;b.textContent='Đang giữ chỗ…';er.textContent='';
   try{nhanDon(await goi('khGiuCho',{khoa:khoaMoi,ngay:date,coso,phong:sel.p,tu:gio(sel.a),den:gio(sel.b),...v,khach:phien().ten,sdt:phien().sdt}));sel=null;mo_('don')}
-  catch(e){const t=e.message.replace(/^(Error: )?TRUNG: /,'');if(/TRUNG: /.test(e.message)){sel=null;mo_('dat');tb(t);return taiLich()}er.textContent=t;b.disabled=false;b.textContent='Giữ chỗ và thanh toán'}}
+  catch(e){const t=e.message.replace(/^(Error: )?TRUNG: /,'');if(/TRUNG: /.test(e.message)){sel=null;mo_('dat');tb(t);return taiLich()}er.textContent=t;b.disabled=false;b.textContent=nutDat()}}
 
 /* ---------- đơn: thanh toán và vé ---------- */
 function qrSvg(s){const q=qrcode(0,'M');q.addData(s);q.make();const n=q.getModuleCount();let d='';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x+4} ${y+4}h1v1h-1z`;return `<svg viewBox="0 0 ${n+8} ${n+8}" role="img" aria-label="Mã QR chuyển khoản" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${n+8}v${n+8}H0z"/><path d="${d}"/></svg>`}
 const chep=(t,v)=>`<div><span>${t}</span><b>${esc(v)}</b><button data-chep="${esc(v)}">Chép</button></div>`;
+const conMo=d=>!!d.ck||d.tt==='CHỜ XÁC NHẬN'||d.tt==='TRẢ THIẾU';
 function veDon(){
   const d=don,s=d.tt,goiHo=d.hotline?` Cần hỗ trợ, gọi ${esc(d.hotline)}.`:'';
-  if(d.ck){const cho=s==='CHỜ XÁC NHẬN',thieu=s==='TRẢ THIẾU';
-    M.innerHTML=`<h1>${cho?'Đang chờ Jan Dance xác nhận':thieu?'Còn thiếu '+tienVn(d.ck.tien):'Chuyển khoản để giữ phòng'}</h1>
-    ${cho?`<p>Jan Dance đang kiểm tra khoản tiền của bạn. Giờ này vẫn được giữ cho bạn, trang sẽ tự đổi khi xác nhận xong.${goiHo}</p>`:thieu?`<p>Jan Dance đã nhận ${tienVn(d.nhan)}. Chuyển thêm phần còn thiếu là xong, giờ này vẫn được giữ cho bạn.${goiHo}</p>`:`<div class="dem"><span id="kh-dt">Giờ này đang giữ cho bạn</span><b id="kh-dem"></b></div>`}
-    ${cho?'':`<div class="qr"><div class="ma">${qrSvg(d.ck.qr)}</div><div class="ck">${window.THU?'<p class="note">Mã mẫu của bản chạy thử, đừng chuyển tiền thật.</p>':''}${chep('Số tiền',tienVn(d.ck.tien)).replace(/data-chep="[^"]*"/,`data-chep="${d.ck.tien}"`)}${chep('Nội dung (giữ nguyên)',d.ck.nd)}${chep('Số tài khoản '+d.ck.nganHang,d.ck.stk)}<div><span>Chủ tài khoản</span><b>${esc(d.ck.chuTk)}</b></div></div></div>
+  if(conMo(d)){const cho=s==='CHỜ XÁC NHẬN',thieu=s==='TRẢ THIẾU',qr=d.ck&&!(cho&&d.bill);
+    M.innerHTML=`<h1>${cho&&!d.bill?'Đã giữ phòng cho bạn':cho?'Đang chờ Jan Dance xác nhận':thieu?'Còn thiếu '+tienVn(d.tien-d.nhan):'Chuyển khoản để giữ phòng'}</h1>
+    ${cho&&!d.bill?`<p>Jan Dance sẽ gọi số ${esc(d.sdt)} để xác nhận${d.ck?'':' và hướng dẫn thanh toán'}. Giờ này được giữ cho bạn, không ai đặt trùng được.${goiHo}</p>`:cho?`<p>Jan Dance đang kiểm tra khoản tiền của bạn. Giờ này vẫn được giữ cho bạn, trang sẽ tự đổi khi xác nhận xong.${goiHo}</p>`:thieu?`<p>Jan Dance đã nhận ${tienVn(d.nhan)}. ${d.ck?'Chuyển thêm phần còn thiếu là xong':'Phần còn thiếu bạn trả cho Jan Dance'}, giờ này vẫn được giữ cho bạn.${goiHo}</p>`:`<div class="dem"><span id="kh-dt">Giờ này đang giữ cho bạn</span><b id="kh-dem"></b></div>`}
+    ${!qr?'':`<div class="qr"><div class="ma">${qrSvg(d.ck.qr)}</div><div class="ck">${window.THU?'<p class="note">Mã mẫu của bản chạy thử, đừng chuyển tiền thật.</p>':''}${chep('Số tiền',tienVn(d.ck.tien)).replace(/data-chep="[^"]*"/,`data-chep="${d.ck.tien}"`)}${chep('Nội dung (giữ nguyên)',d.ck.nd)}${chep('Số tài khoản '+d.ck.nganHang,d.ck.stk)}<div><span>Chủ tài khoản</span><b>${esc(d.ck.chuTk)}</b></div></div></div>
     <p class="note" style="margin-top:12px">Mở app ngân hàng, quét mã là có sẵn số tiền và nội dung.</p>`}
-    <div class="cho" role="status"><i></i>${d.tuDong?'Tiền vào là trang này tự xác nhận':cho?'Đang chờ xác nhận':'Đang chờ bạn chuyển khoản'}</div>
-    <div class="bill"><h2>${d.bill?'Đã gửi bill':'Chuyển xong, gửi bill ở đây'}</h2><p class="note">${d.bill?'Nếu gửi nhầm ảnh, bạn gửi lại được.':d.tuDong?'Tiền thường tự xác nhận sau ít giây. Gửi thêm bill để giờ của bạn chắc chắn được giữ, kể cả khi ngân hàng báo chậm.':'Có bill là giờ này được giữ cho bạn đến khi Jan Dance kiểm tra xong.'}</p>${anhBill[d.id]?`<img src="${anhBill[d.id]}" alt="Bill bạn đã gửi">`:''}<label class="btn${d.bill?' phu':''}" id="kh-lb"><input type="file" accept="image/*" id="kh-bill">${d.bill?'Gửi ảnh khác':'Chọn ảnh bill'}</label></div>
-    <div class="nut">${s==='GIỮ CHỖ'?'<button class="btn mo" id="kh-huy">Hủy, trả lại giờ</button>':''}</div><h2>Lịch đặt</h2>${tomTat(d)}`;dem()}
+    <div class="cho" role="status"><i></i>${d.tuDong&&d.ck?'Tiền vào là trang này tự xác nhận':cho||!d.ck?'Đang chờ xác nhận':'Đang chờ bạn chuyển khoản'}</div>
+    ${!d.ck?'':`<div class="bill"><h2>${d.bill?'Đã gửi bill':'Chuyển xong, gửi bill ở đây'}</h2><p class="note">${d.bill?'Nếu gửi nhầm ảnh, bạn gửi lại được.':d.tuDong?'Tiền thường tự xác nhận sau ít giây. Gửi thêm bill để giờ của bạn chắc chắn được giữ, kể cả khi ngân hàng báo chậm.':'Có bill là giờ này được giữ cho bạn đến khi Jan Dance kiểm tra xong.'}</p>${anhBill[d.id]?`<img src="${anhBill[d.id]}" alt="Bill bạn đã gửi">`:''}<label class="btn${d.bill?' phu':''}" id="kh-lb"><input type="file" accept="image/*" id="kh-bill">${d.bill?'Gửi ảnh khác':'Chọn ảnh bill'}</label></div>`}
+    <div class="nut">${s==='GIỮ CHỖ'||cho&&!d.bill?'<button class="btn mo" id="kh-huy">Hủy, trả lại giờ</button>':''}</div><h2>Lịch đặt</h2>${tomTat(d)}`;dem()}
   else{const du=s==='ĐÃ THANH TOÁN',hoan=s==='CẦN HOÀN TIỀN';
     M.innerHTML=`<div class="ve${du?'':hoan?' hoan':' hu'}"><div class="tren"><h1>${du?'Đặt phòng xong!':hoan?'Jan Dance sẽ hoàn tiền cho bạn':s==='HẾT HẠN'?'Hết thời gian giữ chỗ':'Lịch này đã hủy'}</h1><p>${du?'Đến nơi, đưa mã này cho nhân viên là vào phòng.':hoan?'Tiền về sau khi giờ đã mở lại cho người khác, nên phòng này không còn.'+goiHo:s==='HẾT HẠN'?'Giờ này đã mở lại cho người khác. Nếu bạn đã chuyển khoản, trang sẽ tự cập nhật khi tiền về.'+goiHo:'Giờ này đã trống trở lại.'+goiHo}</p></div>
     <div class="duoi"><div><span>Mã đặt phòng</span><b>${esc(d.id)}</b></div><div><span>${du?'Đã thanh toán':'Tiền thuê'}</span><b>${tienVn(du?d.nhan:d.tien)}</b></div><div><span>Phòng</span><b>${esc(ten(d.coso,d.phong))}</b></div><div><span>${thu(d.ngay)}, ${dm(d.ngay)}</span><b>${d.tu} – ${d.den}</b></div>${du?`<div class="dc"><span>Địa chỉ</span><b>${esc(PG(d.coso,d.phong).dc)}</b></div>`:''}</div></div>
@@ -2490,7 +2492,7 @@ let dangHoi=false;
 async function hoi(){if(!don||dangHoi)return;const id=don.id;dangHoi=true;try{const d=await goi('khDon',id,don.khoa);if(don&&don.id===id){const doi=d.tt!==don.tt||d.nhan!==don.nhan||d.tu!==don.tu||d.den!==don.den||d.ngay!==don.ngay||d.phong!==don.phong||d.coso!==don.coso;nhanDon(d);if(doi&&man==='don'&&!dangGui)veDon()}}catch(e){}dangHoi=false}
 /* đang chờ tiền: hỏi mỗi 5 giây; 15 phút không có gì mới thì thưa dần. Xem lịch: làm mới mỗi 20 giây */
 let nhip=0,choTu=0;
-setInterval(()=>{if(document.hidden)return;nhip++;if(man==='don'&&don&&(don.ck||don.tt==='HẾT HẠN')){if(!choTu)choTu=Date.now();if(Date.now()-choTu<9e5?nhip%5===0:nhip%30===0)hoi()}else choTu=0;if(man==='dat'&&L&&nhip%20===0)taiLich(true)},1000);
+setInterval(()=>{if(document.hidden)return;nhip++;if(man==='don'&&don&&(conMo(don)||don.tt==='HẾT HẠN')){if(!choTu)choTu=Date.now();if(Date.now()-choTu<9e5?nhip%5===0:nhip%30===0)hoi()}else choTu=0;if(man==='dat'&&L&&nhip%20===0)taiLich(true)},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(man==='don')hoi();if(man==='dat'&&L)taiLich(true)}});
 
 /* ---------- lịch của tôi ---------- */

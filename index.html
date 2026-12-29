@@ -270,7 +270,7 @@ const KQ=['','Hẹn đóng','Cân nhắc','Không liên lạc được','Nghỉ 
 const DD=new Map();
 const ATT=[['Có mặt','Có mặt'],['Vắng','Vắng'],['Vắng có phép','Phép'],['Học bù','Bù'],['Học thử','Thử']];
 const API_URL='https://script.google.com/macros/s/AKfycbyuMkzrq71vFQixPDIkubZERprDrYYPUAXqK3f2okRwSgzZ6gpjjFUUANXNk-9ZipVf/exec';
-const APP_VER=28;
+const APP_VER=29;
 const INAPPS=!!(window.google&&google.script&&google.script.run);
 let TOK='',WHO='';try{TOK=localStorage.getItem('jd-tok')||'';WHO=localStorage.getItem('jd-who')||''}catch(e){}
 const gsr=(fn,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
@@ -524,6 +524,7 @@ V['cai-dat']=()=>{const c=R.cfg,s=R.sync;return `<h1>Cài đặt và liên kết
 /* ---------- lịch thuê phòng tập ---------- */
 const CSS3=['Lý Thường Kiệt','Trưng Nữ Vương','Trung Lương'],PHC={'Lý Thường Kiệt':{'Phòng 1':'Black Studio'},'Trưng Nữ Vương':{'Phòng 1':'Grey Studio','Phòng 2':'White Studio'},'Trung Lương':{'Phòng 1':'New Studio'}};
 const phs=c=>Object.keys(PHC[c]||{'Phòng 1':''}),phTen=(c,p)=>(PHC[c]||{})[p]||p;
+const choXn=a=>a.filter(r=>r.nguoi==='App khách'&&/Đã gửi bill|chờ xác nhận/.test(r.gc)&&ttThue(r)!=='du'&&r.ngay>=TODAYS); // khách tự đặt, chờ nhân viên gọi hoặc kiểm tra bill
 const phOf=r=>phs(r.coso).includes(r.phong)?r.phong:'Phòng 1'; // lịch cũ ghi phòng không còn dùng: xếp vào phòng đầu của cơ sở
 const ttThue=o=>o.tien?(o.coc>=o.tien?'du':o.coc>0?'coc':'chua'):(o.coc?'du':'chua');
 const ttTxt=o=>{const s=ttThue(o);return s==='du'?'<span class="tt-du">✓ Đã thu đủ</span>':s==='coc'?`<span class="tt-coc">Đã thu ${money(o.coc)}, còn ${money(o.tien-o.coc)}</span>`:'<span class="tt-chua">Chưa thu</span>'};
@@ -565,8 +566,8 @@ V['lich-phong']=()=>{
   const up=(R.thue||[]).filter(r=>inCs(r)&&r.ngay>=TODAYS&&r.ngay<=iso(addD(TODAY,30))).sort((a,b)=>a.ngay.localeCompare(b.ngay)||a.tu.localeCompare(b.tu));
   const tabs=`<div class="tabs2"><button class="chip" data-lptab="lich" aria-pressed="${ui.lpTab!=='dt'}">Lịch phòng</button><button class="chip" data-lptab="dt" aria-pressed="${ui.lpTab==='dt'}">Doanh thu thuê phòng</button></div>`;
   if(ui.lpTab==='dt')return lpDoanhThu(tabs);
-  const bl=(R.thue||[]).filter(r=>inCs(r)&&/Đã gửi bill/.test(r.gc)&&ttThue(r)!=='du').sort((a,b)=>a.ngay.localeCompare(b.ngay)||a.tu.localeCompare(b.tu));
-  const cho=bl.length?`<h2 style="margin-top:0">Bill chờ xác nhận <span class="c">${bl.length} lịch · mở lịch để xem bill, tiền về đúng thì bấm Đã thu đủ</span></h2><div class="lpList" style="margin-bottom:18px">${bl.map(o=>item({t:'thue',o},true)).join('')}</div>`:'';
+  const bl=choXn((R.thue||[]).filter(inCs)).sort((a,b)=>a.ngay.localeCompare(b.ngay)||a.tu.localeCompare(b.tu));
+  const cho=bl.length?`<h2 style="margin-top:0">Khách đặt chờ xác nhận <span class="c">${bl.length} lịch · gọi khách hoặc mở lịch xem bill, nhận đủ tiền thì bấm Đã thu đủ</span></h2><div class="lpList" style="margin-bottom:18px">${bl.map(o=>item({t:'thue',o},true)).join('')}</div>`:'';
   const views=`${cho}<div class="tabs2" style="margin-top:-4px"><button class="chip" data-lpv="ngay" aria-pressed="${ui.lpView!=='tuan'}">Xem theo ngày</button><button class="chip" data-lpv="tuan" aria-pressed="${ui.lpView==='tuan'}">Xem cả tuần</button></div>`;
   if(ui.lpView==='tuan')return lpTuan(tabs+views);
   return `<h1>Lịch thuê phòng tập</h1>${tabs}${views}<p class="sub">Phòng cho thuê theo giờ ở ${cs?esc(cs):'3 cơ sở'}. Bấm ô trống để chọn giờ bắt đầu, bấm ô thứ hai để chọn giờ kết thúc, rồi bấm Tiếp theo. Bấm lịch đã đặt để xem, sửa hoặc hủy. App không cho đặt trùng giờ.</p>
@@ -700,7 +701,7 @@ function render(){
   if(!R)return;derive();
   for(const a of document.querySelectorAll('#nav a')){a.classList.toggle('on',a.dataset.v===view);a.querySelector('.n')?.remove()}
   const need=D.list.filter(inCs).filter(o=>REMIND.includes(o.st)&&!o.handled).length, rsn=D.rs.filter(r=>!r.xong).length;
-  for(const[v,n]of[['hom-nay',need],['ra-soat',rsn]])if(n){const s=document.createElement('span');s.className='n';s.textContent=n;document.querySelector(`#nav a[data-v="${v}"]`).append(s)}
+  for(const[v,n]of[['hom-nay',need],['lich-phong',choXn((R.thue||[]).filter(inCs)).length],['ra-soat',rsn]])if(n){const s=document.createElement('span');s.className='n';s.textContent=n;document.querySelector(`#nav a[data-v="${v}"]`).append(s)}
   for(const b of document.querySelectorAll('#cs button'))b.setAttribute('aria-pressed',b.dataset.v===cs);
   const m=$('#main'),f=document.activeElement,fid=f&&f.id,ss=f&&f.selectionStart;
   m.innerHTML=V[view]();if(view==='lich-phong')lpAfter();
