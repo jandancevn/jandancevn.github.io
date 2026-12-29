@@ -204,6 +204,15 @@ dialog::backdrop{background:rgba(20,10,40,.55)}
 .lpI.lop{background:light-dark(#fff5f8,#2a1a26);border-color:light-dark(#ffd6e4,#4a2a3a)}
 .lpI.thue{border-left:5px solid #ff6b6b}
 @media(max-width:600px){.lpI{grid-template-columns:86px minmax(0,1fr)}.lpI>:last-child{grid-column:1/-1}.lpL{width:74px;font-size:12px}}
+.lpW{border-collapse:separate;border-spacing:0;min-width:820px;table-layout:fixed;font-size:13px}
+.lpW th,.lpW td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:4px;vertical-align:top}
+.lpW th{background:var(--soft);text-align:center;font-size:12px;color:var(--ink);padding:6px 2px}.lpW th.we{color:var(--pinkd)}.lpW th.td{background:var(--band);color:#fff}
+.lpW td.ss{position:sticky;left:0;z-index:2;background:var(--card);width:56px;font-weight:700;font-size:12px;color:var(--mut);vertical-align:middle;text-align:center;border-left:0}
+.lpW tr.rm td{background:var(--soft);font-weight:800;font-size:14px;padding:8px 10px;border-top:2px solid var(--band)}.lpW tr.rm td span{position:sticky;left:10px}
+.lpW td.cl{height:58px;cursor:pointer}.lpW td.cl:hover{background:light-dark(#fff0f5,#3a2440)}.lpW td.cl.past{background:light-dark(#f6f3f9,#1d1629)}
+.lpE{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:2px 5px;margin:0 0 3px;font-size:12px;line-height:1.3;background:#ff6b6b;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lpE.coc0{background:#ffa8a8;color:#5c0a0a}.lpE.du{background:#845ef7}.lpE b{font-weight:700}
+.lpW .add{display:block;color:var(--mut);font-size:15px;text-align:center;opacity:.3}.lpW td.cl:hover .add{opacity:.8}
 .lpOk{padding:10px 12px;border-radius:12px;font-weight:600;font-size:14px}
 .lpOk.y{background:#e6f7ec;color:#1b5e33}.lpOk.n{background:#ffe3e3;color:#9b1c1c}.lpOk.w{background:#fff3bf;color:#5c4400}
 </style>
@@ -258,7 +267,7 @@ const KQ=['','Hẹn đóng','Cân nhắc','Không liên lạc được','Nghỉ 
 const DD=new Map();
 const ATT=[['Có mặt','Có mặt'],['Vắng','Vắng'],['Vắng có phép','Phép'],['Học bù','Bù'],['Học thử','Thử']];
 const API_URL='https://script.google.com/macros/s/AKfycbyuMkzrq71vFQixPDIkubZERprDrYYPUAXqK3f2okRwSgzZ6gpjjFUUANXNk-9ZipVf/exec';
-const APP_VER=25;
+const APP_VER=26;
 const INAPPS=!!(window.google&&google.script&&google.script.run);
 let TOK='',WHO='';try{TOK=localStorage.getItem('jd-tok')||'';WHO=localStorage.getItem('jd-who')||''}catch(e){}
 const gsr=(fn,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
@@ -515,7 +524,7 @@ const phOf=r=>r.phong||'Phòng 1';
 const ttThue=o=>o.tien?(o.coc>=o.tien?'du':o.coc>0?'coc':'chua'):(o.coc?'du':'chua');
 const ttTxt=o=>{const s=ttThue(o);return s==='du'?'<span class="tt-du">✓ Đã thu đủ</span>':s==='coc'?`<span class="tt-coc">Đã thu ${money(o.coc)}, còn ${money(o.tien-o.coc)}</span>`:'<span class="tt-chua">Chưa thu</span>'};
 const gioThue=o=>{const a=hmn(o.tu),b=hmn(o.den);return a!=null&&b!=null&&b>a?(b-a)/60:0};
-const LP0=6*60,LP1=23*60,CW=46;
+const LP0=5*60,LP1=23*60,CW=46;
 const hmn=s=>{const m=/^(\d{1,2})[:h.](\d{2})/.exec(String(s||'').trim());return m?+m[1]*60+ +m[2]:null};
 const fm=n=>pad(Math.floor(n/60))+':'+pad(n%60);
 const THU=['CN','T2','T3','T4','T5','T6','T7'];
@@ -547,7 +556,9 @@ V['lich-phong']=()=>{
   const up=(R.thue||[]).filter(r=>inCs(r)&&r.ngay>=TODAYS&&r.ngay<=iso(addD(TODAY,30))).sort((a,b)=>a.ngay.localeCompare(b.ngay)||a.tu.localeCompare(b.tu));
   const tabs=`<div class="tabs2"><button class="chip" data-lptab="lich" aria-pressed="${ui.lpTab!=='dt'}">Lịch phòng</button><button class="chip" data-lptab="dt" aria-pressed="${ui.lpTab==='dt'}">Doanh thu thuê phòng</button></div>`;
   if(ui.lpTab==='dt')return lpDoanhThu(tabs);
-  return `<h1>Lịch thuê phòng tập</h1>${tabs}<p class="sub">Phòng cho thuê theo giờ ở ${cs?esc(cs):'3 cơ sở'}. Bấm ô trống để chọn giờ bắt đầu, bấm ô thứ hai để chọn giờ kết thúc, rồi bấm Tiếp theo. Bấm lịch đã đặt để xem, sửa hoặc hủy. App không cho đặt trùng giờ.</p>
+  const views=`<div class="tabs2" style="margin-top:-4px"><button class="chip" data-lpv="ngay" aria-pressed="${ui.lpView!=='tuan'}">Xem theo ngày</button><button class="chip" data-lpv="tuan" aria-pressed="${ui.lpView==='tuan'}">Xem cả tuần</button></div>`;
+  if(ui.lpView==='tuan')return lpTuan(tabs+views);
+  return `<h1>Lịch thuê phòng tập</h1>${tabs}${views}<p class="sub">Phòng cho thuê theo giờ ở ${cs?esc(cs):'3 cơ sở'}. Bấm ô trống để chọn giờ bắt đầu, bấm ô thứ hai để chọn giờ kết thúc, rồi bấm Tiếp theo. Bấm lịch đã đặt để xem, sửa hoặc hủy. App không cho đặt trùng giờ.</p>
   <div class="lpDays"><button class="lpNav" data-lpw="-7" aria-label="Tuần trước">‹</button>${strip}<button class="lpNav" data-lpw="7" aria-label="Tuần sau">›</button></div>
   <div class="tools" style="margin:6px 0"><label class="note" style="display:flex;gap:8px;align-items:center">Chọn ngày <input type="date" id="lpDate" value="${date}" style="width:auto"></label><button class="btn s" data-lpa="new">+ Đặt lịch thuê</button></div>
   <div class="lpLeg"><span style="--c:#fff">Trống</span><span style="--c:#ffa8a8">Đã đặt, chưa thu</span><span style="--c:#ff6b6b">Đã cọc, còn nợ</span><span style="--c:#845ef7">Đã thu đủ</span><span style="--c:#2fb344">Đang chọn</span><span style="--c:#e6e1ec">Đã qua</span></div>
@@ -559,6 +570,20 @@ V['lich-phong']=()=>{
   <h2>Lịch thuê 30 ngày tới <span class="c">${up.length} lịch</span></h2>
   <div class="lpList">${up.map(o=>item({t:'thue',o},true)).join('')||'<p class="empty">Chưa có lịch thuê nào sắp tới.</p>'}</div>`;
 };
+function lpTuan(top){
+  const d=pd(ui.lpDate||TODAYS),mon=addD(d,-((d.getDay()+6)%7)),ds=[...Array(7)].map((_,i)=>iso(addD(mon,i)));
+  const css=CSS3.filter(c=>!cs||c===cs);
+  const thu=s=>{const w=pd(s).getDay();return w===0?'CN':'Thứ '+(w+1)};
+  const ent=x=>`<button class="lpE${{chua:' coc0',coc:'',du:' du'}[ttThue(x.o)]}" data-lpo="${esc(x.o.id)}" title="${esc(x.o.khach)} ${x.o.tu}–${x.o.den}"><b>${esc(x.o.khach)}</b> ${x.o.tu}-${x.o.den}</button>`;
+  const cell=(c,p,s,am)=>{const a=lpBusy(s,c,p).filter(x=>am?x.a<12*60:x.a>=12*60);const past=s<TODAYS;
+    return `<td class="cl${past?' past':''}" data-lpwk="${s}" data-lpc2="${esc(c)}" data-lpp2="${esc(p)}">${a.map(ent).join('')}${past?'':'<span class="add">+</span>'}</td>`};
+  const n=(R.thue||[]).filter(r=>inCs(r)&&r.ngay>=ds[0]&&r.ngay<=ds[6]).length;
+  const body=css.map(c=>PH.map(p=>`<tr class="rm"><td colspan="8"><span>${esc(c)} · ${esc(p)}</span></td></tr>`+[['Sáng',1],['Chiều',0]].map(([t,am])=>`<tr><td class="ss">${t}</td>${ds.map(s=>cell(c,p,s,am)).join('')}</tr>`).join('')).join('')).join('');
+  return `<h1>Lịch thuê phòng tập</h1>${top}<p class="sub">Cả tuần từ Thứ 2 đến Chủ nhật, mỗi phòng một bảng, chia buổi Sáng (trước 12:00) và Chiều. Bấm vào tên khách để xem, sửa, thu tiền. Bấm ô trống để đặt lịch cho đúng ngày và phòng đó.</p>
+  <div class="tools" style="margin:0 0 10px"><button class="lpNav" data-lpwk2="-7" aria-label="Tuần trước">‹</button><b style="font-size:17px">Tuần ${vns(ds[0])} – ${vn(ds[6])}</b><button class="lpNav" data-lpwk2="7" aria-label="Tuần sau">›</button><button class="btn g s" data-lpwk2="0">Tuần này</button><span class="note">${n} lịch thuê</span><button class="btn s" data-lpa="new" style="margin-left:auto">+ Đặt lịch thuê</button></div>
+  <div class="lpLeg"><span style="--c:#ffa8a8">Chưa thu</span><span style="--c:#ff6b6b">Đã cọc, còn nợ</span><span style="--c:#845ef7">Đã thu đủ</span></div>
+  <div class="lpG"><table class="lpW"><colgroup><col style="width:56px">${ds.map(()=>'<col>').join('')}</colgroup><thead><tr><th style="position:sticky;left:0;z-index:3"></th>${ds.map(s=>`<th class="${s===TODAYS?'td':pd(s).getDay()%6===0?'we':''}">${thu(s)}<br>${vns(s)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
 function lpDoanhThu(tabs){
   const mon=ui.lpMonth||TODAYS.slice(0,7),[y,m]=mon.split('-');
   const all=(R.thue||[]).filter(inCs),L=all.filter(r=>r.ngay.startsWith(mon));
@@ -637,6 +662,9 @@ $('#main').addEventListener('click',e=>{
   const gd=t.closest('[data-lpgo]');if(gd){ui.lpTab='lich';ui.lpDate=gd.dataset.lpgo;ui.lpStart=gd.dataset.lpgo;render();scrollTo(0,0);return}
   const td=t.closest('[data-lpa="thuDu"]');if(td){const o=(R.thue||[]).find(x=>x.id===td.dataset.id);if(!o)return;const {id,ngay,coso,tu,den,khach,sdt,tien,gc}=o;
     save('saveRental',[{id,ngay,coso,phong:phOf(o),tu,den,khach,sdt,tien,coc:tien,gc}],'Đã ghi thu đủ '+money(tien)+' của '+khach,()=>{o.coc=tien});return}
+  const lv=t.closest('[data-lpv]');if(lv){ui.lpView=lv.dataset.lpv;ui.lpSel=null;render();return}
+  const wk=t.closest('[data-lpwk2]');if(wk){ui.lpDate=+wk.dataset.lpwk2?iso(addD(pd(ui.lpDate||TODAYS),+wk.dataset.lpwk2)):TODAYS;render();return}
+  const wc=t.closest('td[data-lpwk]');if(wc&&!t.closest('[data-lpo]')){if(wc.classList.contains('past'))return;rentDlg({ngay:wc.dataset.lpwk,coso:wc.dataset.lpc2,phong:wc.dataset.lpp2});return}
   const tb=t.closest('[data-lptab]');if(tb){ui.lpTab=tb.dataset.lptab;render();return}
   const mn=t.closest('[data-lpm]');if(mn){const[y,m]=(ui.lpMonth||TODAYS.slice(0,7)).split('-').map(Number),d=new Date(y,m-1+(+mn.dataset.lpm),1);ui.lpMonth=d.getFullYear()+'-'+pad(d.getMonth()+1);render();return}
   const ob=t.closest('[data-lpo]');if(ob){const o=(R.thue||[]).find(x=>x.id===ob.dataset.lpo);if(o)rentDlg(o);return}
