@@ -524,6 +524,7 @@ V['cai-dat']=()=>{const c=R.cfg,s=R.sync;return `<h1>Cài đặt và liên kết
 /* ---------- lịch thuê phòng tập ---------- */
 const CSS3=['Lý Thường Kiệt','Trưng Nữ Vương','Trung Lương'],PHC={'Lý Thường Kiệt':{'Phòng 1':'Black Studio'},'Trưng Nữ Vương':{'Phòng 1':'Grey Studio','Phòng 2':'White Studio'},'Trung Lương':{'Phòng 1':'New Studio'}};
 const phs=c=>Object.keys(PHC[c]||{'Phòng 1':''}),phTen=(c,p)=>(PHC[c]||{})[p]||p;
+const chuaBill=o=>o.nguoi==='App khách'&&ttThue(o)==='chua'&&!/Đã gửi bill/.test(o.gc||'');
 const choXn=a=>a.filter(r=>r.nguoi==='App khách'&&/Đã gửi bill|chờ xác nhận/.test(r.gc)&&ttThue(r)!=='du'&&r.ngay>=TODAYS); // khách tự đặt, chờ nhân viên gọi hoặc kiểm tra bill
 const phOf=r=>phs(r.coso).includes(r.phong)?r.phong:'Phòng 1'; // lịch cũ ghi phòng không còn dùng: xếp vào phòng đầu của cơ sở
 const ttThue=o=>o.tien?(o.coc>=o.tien?'du':o.coc>0?'coc':'chua'):(o.coc?'du':'chua');
@@ -562,12 +563,12 @@ V['lich-phong']=()=>{
   // danh sách trong ngày (lớp + thuê) và lịch thuê sắp tới
   const day=css.flatMap(c=>phs(c).flatMap(p=>lpBusy(date,c,p).map(x=>({...x,coso:c})))).sort((x,y)=>x.a-y.a||x.coso.localeCompare(y.coso));
   const item=(x,showDate)=>x.t==='lop'?`<div class="lpI lop"><div class="tm">${fm(x.a)}–${fm(x.b)}<small>${esc(x.coso)}</small></div><div class="nm">Lớp ${esc(x.ten)}<small>${esc(x.l.ngay)}${x.l.gv?' · GV '+esc(x.l.gv):''}</small></div><span class="note">Lớp Jan Dance</span></div>`
-    :`<div class="lpI thue" data-lpo="${esc(x.o.id)}" role="button" tabindex="0"><div class="tm">${showDate?vns(x.o.ngay)+' · ':''}${x.o.tu}–${x.o.den}<small>${showDate?THU[pd(x.o.ngay).getDay()]+' · ':''}${esc(x.o.coso)} · ${esc(phTen(x.o.coso,phOf(x.o)))}</small></div><div class="nm">${esc(x.o.khach)}<small>${esc(x.o.sdt||'Chưa có SĐT')}${x.o.nhom?' · lặp hằng tuần':''}${x.o.gc?' · '+esc(x.o.gc):''}</small></div><span class="pay">${isPrv(x.o)?'<span class="note">Lớp private Jan</span>':`${x.o.tien?'<b>'+money(x.o.tien)+'</b>':''} ${ttTxt(x.o)}`}${isThue(x.o)&&ttThue(x.o)!=='du'&&x.o.tien?`<button class="btn g s" data-lpa="thuDu" data-id="${esc(x.o.id)}">Đã thu đủ</button>`:''}</span></div>`;
+    :`<div class="lpI thue" data-lpo="${esc(x.o.id)}" role="button" tabindex="0"><div class="tm">${showDate?vns(x.o.ngay)+' · ':''}${x.o.tu}–${x.o.den}<small>${showDate?THU[pd(x.o.ngay).getDay()]+' · ':''}${esc(x.o.coso)} · ${esc(phTen(x.o.coso,phOf(x.o)))}</small></div><div class="nm">${esc(x.o.khach)}<small>${esc(x.o.sdt||'Chưa có SĐT')}${x.o.nhom?' · lặp hằng tuần':''}${x.o.gc?' · '+esc(x.o.gc):''}</small></div><span class="pay">${isPrv(x.o)?'<span class="note">Lớp private Jan</span>':`${x.o.tien?'<b>'+money(x.o.tien)+'</b>':''} ${chuaBill(x.o)?'<span class="tt-chua">Chưa có bill</span>':ttTxt(x.o)}`}${isThue(x.o)&&ttThue(x.o)!=='du'&&x.o.tien?`<button class="btn g s" data-lpa="thuDu" data-id="${esc(x.o.id)}">Đã thu đủ</button>`:''}</span></div>`;
   const up=(R.thue||[]).filter(r=>inCs(r)&&r.ngay>=TODAYS&&r.ngay<=iso(addD(TODAY,30))).sort((a,b)=>a.ngay.localeCompare(b.ngay)||a.tu.localeCompare(b.tu));
   const tabs=`<div class="tabs2"><button class="chip" data-lptab="lich" aria-pressed="${ui.lpTab!=='dt'}">Lịch phòng</button><button class="chip" data-lptab="dt" aria-pressed="${ui.lpTab==='dt'}">Doanh thu thuê phòng</button></div>`;
   if(ui.lpTab==='dt')return lpDoanhThu(tabs);
   const bl=choXn((R.thue||[]).filter(inCs)).sort((a,b)=>a.ngay.localeCompare(b.ngay)||a.tu.localeCompare(b.tu));
-  const cho=bl.length?`<h2 style="margin-top:0">Khách đặt chờ xác nhận <span class="c">${bl.length} lịch · gọi khách hoặc mở lịch xem bill, nhận đủ tiền thì bấm Đã thu đủ</span></h2><div class="lpList" style="margin-bottom:18px">${bl.map(o=>item({t:'thue',o},true)).join('')}</div>`:'';
+  const cho=bl.length?`<h2 style="margin-top:0">Khách đặt chờ xác nhận <span class="c">${bl.length} lịch · có bill thì mở lịch để xem, nhận đủ tiền thì bấm Đã thu đủ</span></h2><div class="lpList" style="margin-bottom:18px">${bl.map(o=>item({t:'thue',o},true)).join('')}</div>`:'';
   const views=`${cho}<div class="tabs2" style="margin-top:-4px"><button class="chip" data-lpv="ngay" aria-pressed="${ui.lpView!=='tuan'}">Xem theo ngày</button><button class="chip" data-lpv="tuan" aria-pressed="${ui.lpView==='tuan'}">Xem cả tuần</button></div>`;
   if(ui.lpView==='tuan')return lpTuan(tabs+views);
   return `<h1>Lịch thuê phòng tập</h1>${tabs}${views}<p class="sub">Phòng cho thuê theo giờ ở ${cs?esc(cs):'3 cơ sở'}. Bấm ô trống để chọn giờ bắt đầu, bấm ô thứ hai để chọn giờ kết thúc, rồi bấm Tiếp theo. Bấm lịch đã đặt để xem, sửa hoặc hủy. App không cho đặt trùng giờ.</p>
@@ -678,7 +679,7 @@ $('#main').addEventListener('click',e=>{
   const d=t.closest('[data-lpd]');if(d){ui.lpDate=d.dataset.lpd;ui.lpSel=null;render();return}
   const w=t.closest('[data-lpw]');if(w){const s=addD(pd(ui.lpStart||TODAYS),+w.dataset.lpw);ui.lpStart=iso(s);ui.lpDate=iso(s);ui.lpSel=null;render();return}
   const gd=t.closest('[data-lpgo]');if(gd){ui.lpTab='lich';ui.lpDate=gd.dataset.lpgo;ui.lpStart=gd.dataset.lpgo;render();scrollTo(0,0);return}
-  const td=t.closest('[data-lpa="thuDu"]');if(td){const o=(R.thue||[]).find(x=>x.id===td.dataset.id);if(!o)return;const {id,ngay,coso,tu,den,khach,sdt,tien,gc,mau,loai}=o;
+  const td=t.closest('[data-lpa="thuDu"]');if(td){const o=(R.thue||[]).find(x=>x.id===td.dataset.id);if(!o)return;if(chuaBill(o)&&!td.dataset.ok){td.dataset.ok=1;td.textContent='Chưa có bill, bấm lần nữa nếu đã nhận tiền';return}const {id,ngay,coso,tu,den,khach,sdt,tien,gc,mau,loai}=o;
     save('saveRental',[{id,ngay,coso,phong:phOf(o),tu,den,khach,sdt,tien,coc:tien,gc,mau,loai}],'Đã ghi thu đủ '+money(tien)+' của '+khach,()=>{o.coc=tien});return}
   const lv=t.closest('[data-lpv]');if(lv){ui.lpView=lv.dataset.lpv;ui.lpSel=null;render();return}
   const wk=t.closest('[data-lpwk2]');if(wk){ui.lpDate=+wk.dataset.lpwk2?iso(addD(pd(ui.lpDate||TODAYS),+wk.dataset.lpwk2)):TODAYS;render();return}
