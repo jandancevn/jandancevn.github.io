@@ -268,9 +268,16 @@ const REMIND=['Nhắc lần 1','Nhắc lần 2','Đến hạn hôm nay','Hết b
 const badge=s=>`<span class="bd ${ST[s]||''}">${esc(s)}</span>`;
 const KQ=['','Hẹn đóng','Cân nhắc','Không liên lạc được','Nghỉ học','Đã tái phí'];
 const DD=new Map();
+// điểm danh chọn mà chưa bấm Lưu: giữ trong máy 3 ngày, tắt app hay app tự cập nhật cũng không mất
+try{const g=Date.now()-3*864e5;for(const[k,v,t]of JSON.parse(localStorage.getItem('jd-dd')||'[]'))if(t>g)DD.set(k,v)}catch(e){}
+const saveDD=()=>{try{localStorage.setItem('jd-dd',JSON.stringify([...DD].map(([k,v])=>[k,v,Date.now()])))}catch(e){}};
+function syncWarn(){
+  const s=R.sync||{},m=/^(\d+):(\d+) (\d+)\/(\d+)\/(\d+)$/.exec(s.last||''),tre=m?(Date.now()-new Date(+m[5],m[4]-1,+m[3],+m[1],+m[2]))/6e4:0,loi=/^(LỖI|DỪNG)/.test(s.result||'');
+  return tre>60||loi?`<div class="panel" role="alert" style="border:1px solid #e03131;margin-bottom:14px"><b style="color:#e03131">Đồng bộ với 3 file điểm danh đang bị dừng</b><div class="note">Lần chạy gần nhất: ${esc(s.last||'?')}. Điểm danh trên app vẫn lưu vào file tổng bình thường, chỉ chưa sang được file điểm danh của cơ sở.${loi?' Lý do: '+esc(s.result):''}</div></div>`:'';
+}
 const ATT=[['Có mặt','Có mặt'],['Vắng','Vắng'],['Vắng có phép','Phép'],['Học bù','Bù'],['Học thử','Thử']];
 const API_URL='https://script.google.com/macros/s/AKfycbyuMkzrq71vFQixPDIkubZERprDrYYPUAXqK3f2okRwSgzZ6gpjjFUUANXNk-9ZipVf/exec';
-const APP_VER=29;
+const APP_VER=30;
 const INAPPS=!!(window.google&&google.script&&google.script.run);
 let TOK='',WHO='';try{TOK=localStorage.getItem('jd-tok')||'';WHO=localStorage.getItem('jd-who')||''}catch(e){}
 const gsr=(fn,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
@@ -392,7 +399,7 @@ V['hom-nay']=()=>{
   const over=L.filter(o=>o.buoi<0&&o.st==='Quá hạn').length;
   const groups=[['Quá hạn','Quá hạn chưa đóng, học vượt lên đầu'],['Đến hạn hôm nay','Gọi chốt đóng phí hôm nay'],['Hết buổi','Thẻ theo buổi đã hết'],['Nhắc lần 2','D-2: copy tin sắp đến hạn, gửi kèm Báo phí + QR'],['Nhắc lần 1','D-7: copy tin sắp đến hạn'],['Thiếu dữ liệu','Bổ sung khóa và ngày bắt đầu']];
   const d=TODAY.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric',year:'numeric'});
-  let h=`<section class="hero"><h1>${need?need+' học viên cần nhắc phí hôm nay':'Hôm nay không còn ai cần nhắc'}</h1><p class="sub">${esc(d)}${cs?' · '+esc(cs):' · cả 3 cơ sở'}. Xử lý từ trên xuống: quá hạn, đến hạn, D-2, rồi D-7.</p>
+  let h=syncWarn()+`<section class="hero"><h1>${need?need+' học viên cần nhắc phí hôm nay':'Hôm nay không còn ai cần nhắc'}</h1><p class="sub">${esc(d)}${cs?' · '+esc(cs):' · cả 3 cơ sở'}. Xử lý từ trên xuống: quá hạn, đến hạn, D-2, rồi D-7.</p>
   <div class="kpis">
    <button class="kpi" data-go="hoc-vien" data-st="active"><b>${L.filter(o=>o.active).length}</b><span>Đang học</span></button>
    <button class="kpi hot" data-jump="g-Nhắc lần 1"><b>${need}</b><span>Cần nhắc hôm nay</span></button>
@@ -436,19 +443,22 @@ V['diem-danh']=()=>{
   const ma=new Set;for(const o of D.list)if(o.lop===ui.ddLop&&!['Đã nghỉ','Đã tái phí'].includes(o.st))ma.add(o.ma);
   for(const x of D.ddm.values())if(x.d===ui.ddDate&&x.lop===ui.ddLop)ma.add(x.ma);
   const rows=[...ma].map(m=>cur(m)||{ma:m,ten:m,st:''}).sort((a,b)=>a.ten.localeCompare(b.ten,'vi'));
+  const nghi=r=>r.st==='Ngừng học'&&!rec(r.ma),rowsA=rows.filter(r=>!nghi(r)),rowsB=rows.filter(nghi);
   const isDay=days(l.ngay).has(pd(ui.ddDate).getDay());
   const tally={};for(const r of rows){const v=rec(r.ma);if(v)tally[v.st]=(tally[v.st]||0)+1}
   const groups={};for(const x of lops)(groups[x.coso]=groups[x.coso]||[]).push(x);
   const sess={};for(const x of D.ddm.values())if(x.lop===ui.ddLop){sess[x.d]=sess[x.d]||{p:0,a:0};if(x.st==='Có mặt'||x.st==='Học bù')sess[x.d].p++;else if(String(x.st).startsWith('Vắng'))sess[x.d].a++}
   const last=Object.keys(sess).sort().slice(-10).reverse();
-  const nDraft=rows.filter(r=>DD.has(dk(r.ma))).length,nOther=[...DD.keys()].filter(k=>!k.startsWith(ui.ddDate+'|'+ui.ddLop+'|')).length,nSaved=rows.filter(r=>rec0(r.ma)).length;
-  return `<h1>Điểm danh</h1><p class="sub">Chọn lớp và ngày, bấm trạng thái cho từng học viên (bấm lại để bỏ chọn), rồi bấm <b>Lưu điểm danh</b>. Đánh nhầm bé đã lưu thì bấm <b>Xóa</b> ở dòng của bé. Lưu xong ghi thẳng vào file tổng và tự sang file điểm danh của cơ sở trong 15 phút. Trợ lý đánh ở file điểm danh cũng tự hiện ở đây.</p>
+  const nDraft=rows.filter(r=>DD.has(dk(r.ma))).length,other=[...new Set([...DD.keys()].filter(k=>!k.startsWith(ui.ddDate+'|'+ui.ddLop+'|')).map(k=>k.split('|').slice(0,2).join('|')))],nOther=other.length,nSaved=rows.filter(r=>rec0(r.ma)).length;
+  const row=r=>{const v=rec(r.ma);return `<div class="att${v&&v.draft?' chua':''}" data-ma="${esc(r.ma)}"${nghi(r)?' data-ng="1"':''}><div class="nm">${esc(r.ten)} ${r.st&&!['Còn hạn','Còn buổi','Nhắc lần 1'].includes(r.st)?badge(r.st):''}<small>${esc(r.ma)}${r.buoi!=null?' · '+(r.buoi<0?'học vượt '+(-r.buoi)+' buổi':'còn ~'+r.buoi+' buổi'):''}${v?(v.draft?' · <i>chưa lưu</i>':' · đã lưu'+(v.src==='app'?'':' (từ file điểm danh)')):''}</small></div><div class="opts">${ATT.map(([k,t])=>`<button data-v="${esc(k)}" aria-pressed="${!!v&&v.st===k}">${t}</button>`).join('')}${v&&!v.draft?`<button class="del" data-a="ddDel" title="Xóa lượt điểm danh này (đánh nhầm)" aria-label="Xóa điểm danh ${esc(r.ten)}">Xóa</button>`:''}</div></div>`};
+  return syncWarn()+`<h1>Điểm danh</h1><p class="sub">Chọn lớp và ngày, bấm trạng thái cho từng học viên (bấm lại để bỏ chọn), rồi bấm <b>Lưu điểm danh</b>. Đánh nhầm bé đã lưu thì bấm <b>Xóa</b> ở dòng của bé. Lưu xong ghi thẳng vào file tổng và tự sang file điểm danh của cơ sở trong 15 phút. Trợ lý đánh ở file điểm danh cũng tự hiện ở đây.</p>
   <div class="tools"><select id="ddLop" aria-label="Lớp">${Object.entries(groups).map(([g,ls])=>`<optgroup label="${esc(g)}">${ls.map(x=>`<option${x.ten===ui.ddLop?' selected':''}>${esc(x.ten)}</option>`).join('')}</optgroup>`).join('')}</select>
   <input type="date" id="ddDate" value="${esc(ui.ddDate)}" style="width:auto"><button class="btn g" data-a="allp">Tất cả còn lại: Có mặt</button></div>
   <p class="note">${esc(l.ngay||'')} ${l.gio?'· '+esc(l.gio):''} ${l.gv?'· GV '+esc(l.gv):''} ${isDay?'':'· <b style="color:#e03131">Ngày này không phải lịch học của lớp</b>'} · ${ATT.map(([v])=>tally[v]?v+': '+tally[v]:'').filter(Boolean).join(' · ')||'Chưa điểm danh'}</p>
-  <div class="list">${rows.map(r=>{const v=rec(r.ma);return `<div class="att${v&&v.draft?' chua':''}" data-ma="${esc(r.ma)}"><div class="nm">${esc(r.ten)} ${r.st&&!['Còn hạn','Còn buổi','Nhắc lần 1'].includes(r.st)?badge(r.st):''}<small>${esc(r.ma)}${r.buoi!=null?' · '+(r.buoi<0?'học vượt '+(-r.buoi)+' buổi':'còn ~'+r.buoi+' buổi'):''}${v?(v.draft?' · <i>chưa lưu</i>':' · đã lưu'+(v.src==='app'?'':' (từ file điểm danh)')):''}</small></div><div class="opts">${ATT.map(([k,t])=>`<button data-v="${esc(k)}" aria-pressed="${!!v&&v.st===k}">${t}</button>`).join('')}${v&&!v.draft?`<button class="del" data-a="ddDel" title="Xóa lượt điểm danh này (đánh nhầm)" aria-label="Xóa điểm danh ${esc(r.ten)}">Xóa</button>`:''}</div></div>`}).join('')||'<p class="empty">Lớp chưa có học viên.</p>'}</div>
+  <div class="list">${rowsA.map(row).join('')||(rowsB.length?'':'<p class="empty">Lớp chưa có học viên.</p>')}</div>
+  ${rowsB.length?`<h2>Ngừng học <span class="c">${rowsB.length} bé quá hạn lâu. Nút "Tất cả còn lại: Có mặt" bỏ qua nhóm này, bé nào đi học lại thì bấm riêng.</span></h2><div class="list">${rowsB.map(row).join('')}</div>`:''}
   ${nDraft?`<div class="savebar"><span><b>${nDraft} bé chưa lưu</b> · ${esc(ui.ddLop)} · ${vn(ui.ddDate)}</span><span style="display:flex;gap:8px"><button class="btn o s" data-a="ddUndo">Bỏ thay đổi</button><button class="btn" data-a="ddSave">Lưu điểm danh</button></span></div>`:nSaved?`<div class="savebar ok"><span>✓ Đã lưu điểm danh ${nSaved}/${rows.length} bé vào file tổng</span></div>`:''}
-  ${nOther?`<p class="note w">Còn ${nOther} bé đã chọn nhưng chưa lưu ở lớp hoặc ngày khác. Chị quay lại lớp đó để bấm Lưu.</p>`:''}
+  ${nOther?`<p class="note w">Còn điểm danh đã chọn nhưng chưa lưu, bấm để mở lại lớp đó:</p><div class="chips">${other.map(k=>{const[d,l]=k.split('|');return `<button class="chip" data-dj="${esc(k)}">${esc(l)} · ${vns(d)}</button>`}).join('')}</div>`:''}
   ${last.length?`<h2>Các buổi gần đây <span class="c">${esc(ui.ddLop)}</span></h2><div class="chips">${last.map(d=>`<button class="chip" data-d="${d}">${vns(d)} <i>${sess[d].p} có mặt · ${sess[d].a} vắng</i></button>`).join('')}</div>`:''}`;
 };
 V['lop']=()=>{
@@ -1012,13 +1022,14 @@ M.addEventListener('click',e=>{
   if(a==='ddSave')return saveDraft();
   if(a==='ddDel'){const ma=b.closest('.att').dataset.ma,o=cur(ma),ten=o?o.ten:ma;if(!b.dataset.ok){b.dataset.ok=1;b.classList.add('ok');b.textContent='Bấm lần nữa để xóa';clearTimeout(b.t);b.t=setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.classList.remove('ok');b.textContent='Xóa'}},4000);return}
     const date=ui.ddDate,lop=ui.ddLop;b.disabled=true;
-    save('deleteAttendance',[date,lop,ma],null,()=>{R.dd=R.dd.filter(x=>!(x[0]===date&&x[2]===ma));R.app['Điểm danh']=R.app['Điểm danh'].filter(x=>!(x.ngay===date&&x.ma===ma));DD.delete(date+'|'+lop+'|'+ma)})
+    save('deleteAttendance',[date,lop,ma],null,()=>{R.dd=R.dd.filter(x=>!(x[0]===date&&x[2]===ma));R.app['Điểm danh']=R.app['Điểm danh'].filter(x=>!(x.ngay===date&&x.ma===ma));DD.delete(date+'|'+lop+'|'+ma);saveDD()})
       .then(r=>{if(r===null)return;toast(typeof r==='string'?r:'Đã xóa điểm danh '+ten+' ngày '+vn(date)+' ở file tổng và file điểm danh')});return}
-  if(a==='ddUndo'){for(const k of [...DD.keys()])if(k.startsWith(ui.ddDate+'|'+ui.ddLop+'|'))DD.delete(k);render();return}
+  if(a==='ddUndo'){for(const k of [...DD.keys()])if(k.startsWith(ui.ddDate+'|'+ui.ddLop+'|'))DD.delete(k);saveDD();render();return}
   if(a==='qrdel'){save('saveQr',[''],'Đã xóa QR',()=>{R.cfg.qr='';QRIMG=null});return}
   if(a==='bill'){const id=b.closest('tr').dataset.p;const p=D.thu.find(x=>x.ma_phieu===id);if(p)billDlg(p);return}
   const c=t.closest('.cls');if(c){ui.lop=c.dataset.lop;ui.st='';go('hoc-vien');return}
-  const op=t.closest('.opts button');if(op){const ma=op.closest('.att').dataset.ma,k=ui.ddDate+'|'+ui.ddLop+'|'+ma,sv=D.ddm.get(k),v=op.dataset.v;if(DD.get(k)===v||(!DD.has(k)&&sv&&sv.st===v))DD.delete(k);else if(sv&&sv.st===v)DD.delete(k);else DD.set(k,v);render();return}
+  const op=t.closest('.opts button');if(op){const ma=op.closest('.att').dataset.ma,k=ui.ddDate+'|'+ui.ddLop+'|'+ma,sv=D.ddm.get(k),v=op.dataset.v;if(DD.get(k)===v||(!DD.has(k)&&sv&&sv.st===v))DD.delete(k);else if(sv&&sv.st===v)DD.delete(k);else DD.set(k,v);saveDD();render();return}
+  const dj=t.closest('[data-dj]');if(dj){const[d,l]=dj.dataset.dj.split('|');cs='';ui.ddDate=d;ui.ddLop=l;saveUi();render();scrollTo(0,0);return}
   const dc=t.closest('[data-d]');if(dc){ui.ddDate=dc.dataset.d;render();return}
 });
 M.addEventListener('change',e=>{
@@ -1039,15 +1050,16 @@ function markOne(list){
   const date=ui.ddDate,lop=ui.ddLop;
   return save('markAttendance',[date,lop,list],'Đã lưu điểm danh '+list.length+' bé vào file tổng ✓',()=>{for(const x of list){const k=date+'|'+lop+'|'+x.ma;const r=R.app['Điểm danh'].find(y=>y.key===k);if(r)r.st=x.st;else R.app['Điểm danh'].push({key:k,ngay:date,lop,ma:x.ma,st:x.st,gc:''})}});
 }
-function markAll(){const list=[...document.querySelectorAll('.att')].filter(r=>!r.querySelector('[aria-pressed=true]')).map(r=>r.dataset.ma);if(!list.length)return toast('Ai cũng đã có trạng thái');for(const ma of list)DD.set(ui.ddDate+'|'+ui.ddLop+'|'+ma,'Có mặt');render();toast('Đã chọn Có mặt cho '+list.length+' bé, bấm Lưu điểm danh để lưu')}
+function markAll(){const list=[...document.querySelectorAll('.att')].filter(r=>!r.dataset.ng&&!r.querySelector('[aria-pressed=true]')).map(r=>r.dataset.ma);if(!list.length)return toast('Ai cũng đã có trạng thái');for(const ma of list)DD.set(ui.ddDate+'|'+ui.ddLop+'|'+ma,'Có mặt');saveDD();render();toast('Đã chọn Có mặt cho '+list.length+' bé, bấm Lưu điểm danh để lưu')}
 async function saveDraft(){
   const pre=ui.ddDate+'|'+ui.ddLop+'|',ks=[...DD.keys()].filter(k=>k.startsWith(pre));if(!ks.length)return;
   const list=ks.map(k=>({ma:k.slice(pre.length),st:DD.get(k)})),bak=new Map(ks.map(k=>[k,DD.get(k)]));
   for(const k of ks)DD.delete(k);
   const r=await markOne(list);
-  if(r===null){for(const[k,v]of bak)DD.set(k,v);render()}
+  if(r===null){for(const[k,v]of bak)if(!DD.has(k))DD.set(k,v);render()}
+  saveDD();
 }
-window.addEventListener('beforeunload',e=>{if(DD.size){e.preventDefault();e.returnValue=''}});
+
 }
 </script>
 </body>
